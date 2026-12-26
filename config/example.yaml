@@ -40,6 +40,8 @@ bridge:
   checkout: ~/tla-ci
   config: ~/.config/tla-ci/config.yaml
 
+# Optional: one extra suite per YAML file, relative to this profile. See docs/suites.md.
+# suite_dir: suites.d
 suites:
 - name: tla_ut
   path: third_party/ascend/unittest/tla_ut

@@ -712,3 +712,19 @@ main.wrap {padding-bottom:40px}
 }
 
 #summary td > small + code { margin-inline-start: 6px; }
+
+.choices .suiteSearch, #buildForm .choices .suiteSearch {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 4px 0 10px;
+}
+.suiteList { max-height: 38vh; overflow-y: auto; padding-right: 4px; }
+.suiteList label span { overflow-wrap: anywhere; min-width: 0; }
+.suiteList label input { flex: none; }
+.suiteInfo { margin: 0 0 10px 36px; font-size: 12px; }
+.suiteInfo small { text-align: left; display: block; }
+.suiteScope { margin: 16px 0; font-size: 13px; }
+.suiteScope div { margin: 10px 0; }
+.suiteInfo summary, .suiteScope summary { color: var(--green); cursor: pointer; line-height: 1.8; }
+.suiteInfo code, .suiteScope code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }

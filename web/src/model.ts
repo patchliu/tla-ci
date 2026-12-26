@@ -1,6 +1,20 @@
 export type Account = { id: number; name: string; admin: boolean; temporary: boolean }
 export type Limits = { build: number; ci: number }
-export type Suite = { name: string; label?: string; description?: string; group?: string }
+export type Suite = {
+  name: string
+  label?: string
+  description?: string
+  group?: string
+  type?: 'pytest' | 'python' | 'bash'
+  path?: string
+  targets?: string[]
+  keyword?: string
+  markers?: string
+}
+export function entryPoints(s: Suite) {
+  const paths = s.targets || (s.path ? [s.path] : [])
+  return [...paths, ...(s.markers ? ['-m ' + s.markers] : []), ...(s.keyword ? ['-k ' + s.keyword] : [])]
+}
 export type Counts = Partial<Record<'passed' | 'failed' | 'skipped' | 'error', number>>
 export type Metric = {
   method: string

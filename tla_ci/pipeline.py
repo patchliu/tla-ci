@@ -173,7 +173,13 @@ class Run:
             build["ta"]["repo"],
         ]
         run_command(
-            ["bash", "-c", build_script(cfg["suites"]), "ci", *map(str, args)],
+            [
+                "bash",
+                "-c",
+                build_script(cfg["suites"], data["inputs"] if data["test"] else []),
+                "ci",
+                *map(str, args),
+            ],
             build["timeout_seconds"],
             self.line,
         )

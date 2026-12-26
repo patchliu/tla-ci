@@ -110,12 +110,18 @@ def selected(cfg, names=None):
         raise ValueError("套件不存在或重复")
     groups = [s["group"] for s in suites if s.get("group")]
     if len(set(groups)) != len(groups):
-        raise ValueError("tla_ut 全量已包含精度，请只选一项")
+        raise ValueError("同一互斥组只能选择一个套件")
     return suites
 
 
 def suite_key(run):
     return sorted(s["name"] for s in run["inputs"])
+
+
+def suite_spec(run):
+    # Compare the actual selection, not display metadata or defaults.
+    ignore = {"label", "description", "group", "default"}
+    return {s["name"]: {k: v for k, v in s.items() if k not in ignore} for s in run["inputs"]}
 
 
 def daily_selection():
@@ -210,9 +216,17 @@ def enqueue(trigger, cfg, options, actor=None):
         if "case_path" in options:
             path = options["case_path"]
             choices = run["inputs"] if names else selected(cfg)
-            if len(choices) != 1 or choices[0].get("perf"):
-                raise ValueError("单文件复测需选择一个功能套件")
+            if len(choices) != 1:
+                raise ValueError("单文件复测需选择一个套件")
             suite = choices[0]
+            if (
+                suite.get("type", "pytest") != "pytest"
+                or suite.get("perf")
+                or "path" not in suite
+                or "::" in suite["path"]
+                or suite["path"].endswith(".py")
+            ):
+                raise ValueError("单文件复测需选择以目录为入口的 pytest 套件")
             if not isinstance(path, str) or not re.fullmatch(r"(?:[\w-]+/)*[\w-]+\.py", path):
                 raise ValueError("请指定套件下的相对 Python 文件路径")
             run["inputs"] = [dict(suite, path=suite["path"] + "/" + path)]
@@ -277,7 +291,7 @@ def reserve(queue, slot):
                     x["id"]
                     for x in previous
                     if official(x)
-                    and suite_key(x) == suite_key(r)
+                    and suite_spec(x) == suite_spec(r)
                     and x.get("branches") == r.get("branches")
                 ),
                 None,

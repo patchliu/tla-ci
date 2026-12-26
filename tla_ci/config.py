@@ -47,6 +47,54 @@ def number(n, key, minimum=1, maximum=None):
     require(type(n) is int and n >= minimum and (maximum is None or n <= maximum), key)
 
 
+def targets(suite):
+    return suite["targets"] if "targets" in suite else [suite["path"]]
+
+
+def validate_entry(s):
+    name = s["name"]
+    kind = s.get("type", "pytest")
+    require(kind in ("pytest", "python", "bash"), f"{name}.type")
+    require(("path" in s) != ("targets" in s), f"{name}: specify path or targets")
+    paths = targets(s)
+    require(isinstance(paths, list) and paths, f"{name}.targets")
+    files = s.get("inputs", [])
+    require(isinstance(files, list) and (not files or not {"repo", "archive"} & s.keys()), f"{name}.inputs")
+    file_pattern = r"[\w.][\w.\-/]*"
+    for path in files:
+        require(matches(file_pattern, path), f"{name}.inputs")
+    for path in paths:
+        require(isinstance(path, str), f"{name}.path")
+        file, *nodes = path.split("::")
+        require(
+            matches(file_pattern, file)
+            and all(re.fullmatch(r"[\w.-]+(?:\[[\w., +@=-]+\])?", node) for node in nodes),
+            f"{name}.path",
+        )
+    require(len(set(paths)) == len(paths), f"{name}.targets")
+    if kind == "pytest":
+        require("args" not in s, f"{name}.args")
+        if "perf" in s:
+            require("path" in s and paths[0].split("::")[0].endswith(".py"), f"{name}.perf")
+    else:
+        require(
+            "path" in s
+            and "::" not in s["path"]
+            and s["path"].endswith(".py" if kind == "python" else ".sh"),
+            f"{name}.path",
+        )
+        require(
+            not {"markers", "keyword", "include_blacklist", "perf"} & s.keys(),
+            f"{name}: pytest-only options",
+        )
+        args = s.get("args", [])
+        require(
+            isinstance(args, list)
+            and all(isinstance(arg, str) and not any(c in arg for c in "\0\n\r") for arg in args),
+            f"{name}.args",
+        )
+
+
 def validate_suites(suites):
     require(isinstance(suites, list) and suites, "suites")
     archives, names, groups = set(), set(), set()
@@ -54,16 +102,14 @@ def validate_suites(suites):
         fields(
             s,
             "suites[]",
-            "name path",
-            "label description default group include_blacklist inputs "
+            "name",
+            "type path targets args label description default group include_blacklist inputs "
             "archive keyword repo branch markers pipeline perf case_timeout",
         )
         name = s["name"]
         require(matches(NAME, name) and name not in names and name != "cases", "suite name")
         names.add(name)
-        require(isinstance(s.get("inputs", []), list), f"{name}.inputs")
-        for path in [s["path"], *s.get("inputs", [])]:
-            require(matches(r"[\w.][\w.\-/]*(?:::[\w.-]+)*", path), f"{name}.path")
+        validate_entry(s)
         for k in ("default", "include_blacklist", "pipeline"):
             require(type(s.get(k, False)) is bool, f"{name}.{k}")
         for k in ("label", "description", "group", "markers", "keyword", "archive"):
@@ -89,7 +135,7 @@ def validate_suites(suites):
 
 
 def validate(cfg):
-    fields(cfg, "root", "data_dir web build runner bridge suites")
+    fields(cfg, "root", "data_dir web build runner bridge suites", "suite_dir")
     require(matches(PATH, cfg["data_dir"]), "data_dir")
     web, build, runner, bridge = (cfg[k] for k in ("web", "build", "runner", "bridge"))
     fields(web, "web", "port https_hosts")
@@ -142,7 +188,21 @@ def validate(cfg):
 
 
 def load(path):
-    return validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    profile_path = Path(path)
+    cfg = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+    if isinstance(cfg, dict) and "suite_dir" in cfg:
+        directory = cfg["suite_dir"]
+        require(isinstance(directory, str) and directory.strip(), "suite_dir")
+        folder = profile_path.parent / Path(directory).expanduser()
+        require(folder.is_dir(), "suite_dir")
+        require(isinstance(cfg.get("suites"), list), "suites")
+        for file in sorted(folder.iterdir()):
+            if file.suffix not in (".yaml", ".yml") or file.name.startswith("."):
+                continue
+            suite = yaml.safe_load(file.read_text(encoding="utf-8"))
+            require(isinstance(suite, dict), f"{file.name}: expected one suite")
+            cfg["suites"].append(suite)
+    return validate(cfg)
 
 
 @cache

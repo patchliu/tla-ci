@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from . import accounts, auth, client, server, storage, worker
-from .config import config, initialize, profile
+from .config import config, initialize, profile, targets
 
 
 def parse_args():
@@ -19,6 +19,7 @@ def parse_args():
     commands = parser.add_subparsers(dest="action", required=True)
     for action, help_text in [
         ("init", "Create a private deployment YAML without overwriting an existing file"),
+        ("suites", "List enabled suites and their entry points"),
         ("check", "Validate the YAML without connecting to any host"),
         ("serve", "Run the HTTP server on loopback"),
         ("worker", "Run the build queue and scheduler"),
@@ -54,6 +55,19 @@ def main():
         print(initialize())
         return
     cfg = config()
+    if args.action == "suites":
+        from .storage import selected
+
+        defaults = selected(cfg)
+        for suite in cfg["suites"]:
+            flag = "*" if suite in defaults else " "
+            print(f"{flag} {suite['name']} [{suite.get('type', 'pytest')}] {suite.get('label', '')}")
+            for target in targets(suite):
+                print(f"    {target}")
+            for key in ("markers", "keyword"):
+                if suite.get(key):
+                    print(f"    {key} = {suite[key]}")
+        return
     if args.action == "check":
         print(f"{profile()} OK ({len(cfg['suites'])} suites, {cfg['runner']['mode']})")
         return

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { api, message, type Dashboard, type Run, type Action, type Suite } from './model'
+import { computed, onMounted, ref } from 'vue'
+import { api, entryPoints, message, type Dashboard, type Run, type Action, type Suite } from './model'
 const props = defineProps<{ data: Dashboard; action: Action; run?: Run }>()
 const emit = defineEmits<{ close: []; saved: [id?: string] }>()
 const dialog = ref<HTMLDialogElement>(),
@@ -9,13 +9,22 @@ const dialog = ref<HTMLDialogElement>(),
 const ir = ref(''),
   ta = ref(''),
   at = ref(props.data.daily || '02:30')
-const selected = ref(
+const initial =
   props.action === 'daily'
     ? props.data.daily_suites || props.data.defaults
     : props.run?.test
       ? props.run.inputs.map((s) => s.name)
-      : props.data.defaults,
-)
+      : props.data.defaults
+const available = new Set(props.data.catalog.map((s) => s.name))
+const removed = initial.filter((name) => !available.has(name))
+const selected = ref(initial.filter((name) => available.has(name)))
+const query = ref('')
+const visible = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  return props.data.catalog.filter((s) =>
+    [s.name, s.label, s.description, s.type || 'pytest', ...entryPoints(s)].join(' ').toLowerCase().includes(text),
+  )
+})
 const title = { daily: '每日回归', build: '新建任务', replay: '选择回归套件', environment: '执行环境' }
 onMounted(() => dialog.value?.showModal())
 function toggle(s: Suite) {
@@ -112,11 +121,27 @@ async function save(mode: 'ci' | 'build' | 'off') {
       </template>
       <p v-if="run">复用已有包 · NPU-IR {{ run.ir?.slice(0, 8) }} / TA {{ run.ta?.slice(0, 8) }}</p>
       <fieldset class="choices" :id="action + 'Suites'">
-        <legend>回归套件<small>可多选</small></legend>
-        <label v-for="s in data.catalog" :key="s.name">
-          <input type="checkbox" :value="s.name" :checked="selected.includes(s.name)" @change="toggle(s)" />
-          {{ s.label || s.name }}<small>{{ s.description }}</small>
-        </label>
+        <legend>回归套件<small>已选 {{ selected.length }} / {{ data.catalog.length }}</small></legend>
+        <p v-if="removed.length" class="note">已移除 {{ removed.join('、') }}，请确认本次选择。</p>
+        <input v-if="data.catalog.length > 5" v-model="query" type="search" class="suiteSearch"
+          placeholder="搜索套件、文件或测试函数" aria-label="搜索回归套件" @keydown.enter.prevent />
+        <div class="suiteList">
+          <div v-for="s in visible" :key="s.name">
+            <label>
+              <input type="checkbox" :value="s.name" :checked="selected.includes(s.name)" @change="toggle(s)" />
+              <span>{{ s.label || s.name }}</span>
+              <small>{{ s.type || 'pytest' }}</small>
+            </label>
+            <div class="suiteInfo">
+              <small v-if="s.description">{{ s.description }}</small>
+              <details>
+                <summary>{{ s.name }} · 查看执行范围</summary>
+                <code v-for="item in entryPoints(s)" :key="item">{{ item }}</code>
+              </details>
+            </div>
+          </div>
+          <small v-if="!visible.length">没有匹配的套件，已选项保留。</small>
+        </div>
       </fieldset>
       <p v-if="error" class="message" role="alert">{{ error }}</p>
       <div class="tools">

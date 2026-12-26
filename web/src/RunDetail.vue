@@ -2,6 +2,7 @@
 import { ref, shallowRef, computed, watch } from 'vue'
 import {
   api,
+  entryPoints,
   branch,
   duration,
   formal,
@@ -218,6 +219,13 @@ const firstTimeout = computed(() => bad.value.find((c) => c.category === 'AI Cor
         {{ s.name }}<small>{{ s.elapsed }}</small>
       </div>
     </div>
+    <details v-if="run.test !== false" class="suiteScope">
+      <summary>本次执行范围 · {{ run.inputs.length }} 个套件</summary>
+      <div v-for="s in run.inputs" :key="s.name">
+        <strong>{{ s.name }} · {{ s.type || 'pytest' }}</strong>
+        <code v-for="item in entryPoints(s)" :key="item">{{ item }}</code>
+      </div>
+    </details>
     <div v-if="run.problem" class="issue">
       <h3>自动诊断 · {{ run.problem.category }}</h3>
       <code>{{ run.problem.evidence }}</code>

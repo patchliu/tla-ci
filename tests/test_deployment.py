@@ -177,6 +177,7 @@ def test_fresh_web_service(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     cfg["web"]["port"] = port
+    cfg["suites"].append(dict(name="custom", type="python", path="tools/run.py", args=["--fast"]))
     path.write_text(yaml.safe_dump(cfg))
     pw = secrets.token_urlsafe(18)
     cli(path, "user", "add", "owner", "--admin", "--password-stdin", password=pw)
@@ -217,6 +218,12 @@ def test_fresh_web_service(tmp_path):
         assert data["mode"] == "local"
         assert data["runs"][0]["branches"]["ta"] == "stable"
         assert data["runs"][0]["actor"] == "owner"
+        assert data["catalog"][-1] == {"name": "custom", "type": "python", "path": "tools/run.py"}
+        request("/api/schedule", {"daily": "05:15", "suites": ["custom"]}, cookie)
+        request("/api/run", {"suites": ["custom"]}, cookie)
+        updated = json.loads(request("/api/runs", cookie=cookie)[0])
+        assert updated["daily_suites"] == ["custom"]
+        assert updated["runs"][0]["inputs"] == [cfg["suites"][-1]]
     finally:
         proc.terminate()
         proc.wait(timeout=5)

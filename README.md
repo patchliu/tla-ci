@@ -6,7 +6,7 @@
 - **五种套件**。内置 `tla_ut` 全量、`tla_ut` 精度、`tla-kernels` 精度、DSA 和 MLA 性能。外部套件默认停用，填入自己的 Git 地址后启用。
 - **独立部署**。每个实例有自己的配置、SQLite、账号、制品目录和执行队列。可以在一台 Linux 主机上运行，也可以分开构建和设备测试。
 
-[部署指南](docs/deployment.md) · [配置模板](config/example.yaml) · [执行流程与模块职责](docs/architecture.md) · [开发与验证](CONTRIBUTING.md)
+[自定义 CI 套件](docs/suites.md) · [部署指南](docs/deployment.md) · [配置模板](config/example.yaml) · [执行流程与模块职责](docs/architecture.md) · [开发与验证](CONTRIBUTING.md)
 
 ## 先在本机打开页面
 
@@ -57,6 +57,12 @@ python -m tla_ci user delete developer
 ```
 
 新增管理员时添加 `--admin`。新增和重置默认隐藏输入，自动化可用 `--password-stdin` 从标准输入读取一行临时密码。管理员也可以在网页 `/admin` 管理用户、查看审计、调整并发上限。
+
+## 自定义套件
+
+可以将多个 pytest 文件、函数或参数化用例组合成一个套件，也可以运行 Python 或 Bash 脚本。在部署配置的 `suites` 下添加定义，或设置 `suite_dir: suites.d`，在配置文件旁的 `suites.d/` 目录中每个 YAML 写一个套件。用 `python -m tla_ci suites` 查看启用的名称与范围，更新配置后重启相关服务。
+
+网页的新建任务、已有包复测、定时任务共用套件列表。CLI 使用 `--suite` 按名称选择，可重复传入。完整示例、脚本退出码和归档规则见[自定义 CI 套件](docs/suites.md)。
 
 ## 提交回归
 

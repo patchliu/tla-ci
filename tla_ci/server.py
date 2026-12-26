@@ -303,7 +303,21 @@ class Handler(BaseHTTPRequestHandler):
                     user=user,
                     suites=[s["name"] for s in cfg["suites"]],
                     catalog=[
-                        {k: s[k] for k in ("name", "label", "group", "description") if k in s}
+                        {
+                            k: s[k]
+                            for k in (
+                                "name",
+                                "label",
+                                "group",
+                                "description",
+                                "type",
+                                "path",
+                                "targets",
+                                "keyword",
+                                "markers",
+                            )
+                            if k in s
+                        }
                         for s in cfg["suites"]
                     ],
                     defaults=[s["name"] for s in store.selected(cfg)],

@@ -28,7 +28,11 @@ def workers():
                 daily = store.daily()
                 today = time.strftime("%Y%m%d")
                 if daily and daily_checked != today and time.strftime("%H:%M") >= daily:
-                    store.enqueue("daily", config(), {"suites": store.daily_selection()})
+                    try:
+                        store.enqueue("daily", config(), {"suites": store.daily_selection()})
+                    except ValueError as error:
+                        # A removed suite must not starve unrelated queued builds.
+                        print("Daily suite selection invalid:", error, file=sys.stderr, flush=True)
                     daily_checked = today
                 for slot in store.build_slots():
                     if slot in live:
