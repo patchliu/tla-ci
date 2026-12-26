@@ -1,0 +1,29 @@
+# Include inside the http block. Replace both documentation addresses,
+# the DNS name, the certificate paths and the loopback port together.
+limit_req_zone $binary_remote_addr zone=tla_login:1m rate=10r/m;
+
+server {
+    listen 192.0.2.10:8443 ssl;
+    server_name ci.example.org;
+    if ($http_host != "ci.example.org:8443") { return 421; }
+    allow 192.0.2.0/24;
+    deny all;
+
+    ssl_certificate /etc/tla-ci/server.crt;
+    ssl_certificate_key /etc/tla-ci/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 8k;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection close;
+    proxy_buffering off;
+    proxy_read_timeout 120s;
+
+    location = /api/login {
+        limit_req zone=tla_login burst=8 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8765;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8765;
+    }
+}

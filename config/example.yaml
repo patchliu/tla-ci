@@ -1,0 +1,84 @@
+# Paths beginning with ~/ resolve on the host where the operation runs.
+# Use a separate data_dir and port for each deployment.
+data_dir: ~/.local/share/tla-ci
+web:
+  port: 8765                 # Loopback only. Use an HTTPS proxy for team access.
+  https_hosts: []            # Example: ["ci.example.org", "ci.example.org:8443"]
+
+build:
+  host: builder              # SSH alias, needed only for bridge mode
+  python_bin: /opt/tla/build/bin
+  cann: /usr/local/Ascend/ascend-toolkit
+  commands: [git, curl, tar, flock, sha256sum, clang, clang++, ld.lld, ninja, cmake, c++filt]
+  packages: [setuptools, wheel]
+  jobs: 8
+  timeout_seconds: 14400
+  obs_url: null             # Optional HTTPS URL of an NPU-IR archive
+  ir:
+    repo: https://gitcode.com/Ascend/AscendNPU-IR.git
+    branch: master
+    pr_api: https://api.gitcode.com/api/v5/repos/Ascend/AscendNPU-IR/pulls
+    pr_ref: refs/merge-requests/{pr}/head
+  ta:
+    repo: https://github.com/triton-lang/triton-ascend.git
+    branch: main-dev
+    pr_ref: refs/pull/{pr}/head
+
+runner:
+  mode: ssh                 # local | ssh | bridge
+  host: npu-runner          # SSH alias on the host running the agent
+  work_dir: ~/.local/share/tla-ci-device
+  python_bin: /opt/tla/device/bin
+  cann: /usr/local/Ascend/ascend-toolkit
+  commands: [npu-smi, tar, flock, sha256sum]
+  packages: [pip, torch, torch-npu, pytest]
+  device: 0
+  timeout_seconds: 14400
+
+# Only used by a separate agent that can reach both machines.
+bridge:
+  checkout: ~/tla-ci
+  config: ~/.config/tla-ci/config.yaml
+
+suites:
+- name: tla_ut
+  path: third_party/ascend/unittest/tla_ut
+  include_blacklist: true
+  inputs:
+  - third_party/ascend/language/tla
+  - third_party/ascend/ascend_ir.cc
+  - python/src/ir.cc
+  label: tla_ut 全量
+  default: true
+  group: ut
+  description: IR、编译和设备精度
+- name: tla_accuracy
+  label: tla_ut 精度
+  group: ut
+  archive: tla_ut
+  path: third_party/ascend/unittest/tla_ut
+  keyword: test_run
+  include_blacklist: true
+  description: 仅 test_run 系列
+- name: tla_kernels
+  label: tla-kernels 精度
+  repo: null  # Set a trusted Git URL to enable this optional external suite.
+  branch: main
+  path: tests
+  markers: npu and not compiler_repro
+  pipeline: true
+  description: main · NPU 用例
+- name: dsa_perf
+  label: DSA 性能
+  archive: tla_ut
+  path: third_party/ascend/unittest/tla_ut/kernels/test_ci_perf.py::test_dsa
+  perf: dsa
+  case_timeout: 1200
+  description: H16 / 32 / 64 / 128
+- name: mla_perf
+  label: MLA 性能
+  archive: tla_ut
+  path: third_party/ascend/unittest/tla_ut/kernels/test_ci_perf.py::test_mla
+  perf: mla
+  case_timeout: 1200
+  description: Paged MLA · full / ragged

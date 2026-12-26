@@ -1,0 +1,17 @@
+[Unit]
+Description=TLA CI %i
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/tla-ci
+Environment=TLA_CI_CONFIG=%h/.config/tla-ci/config.yaml
+ExecStart=%h/tla-ci/.venv/bin/python -u -m tla_ci %i
+UMask=0077
+Restart=on-failure
+RestartSec=15
+KillMode=control-group
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
